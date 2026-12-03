@@ -1,7 +1,7 @@
 (function () {
     const STORAGE_KEYS = {
-        cart: 'rona-cart-v1',
-        favorites: 'rona-favorites-v1'
+        cart: 'pinky-cart-v1',
+        favorites: 'pinky-favorites-v1'
     };
     const persistenceIssues = [];
 

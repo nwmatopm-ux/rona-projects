@@ -1,4 +1,4 @@
-# Rona - Katalog Produk
+# Pinky - Katalog Produk
 
 Aplikasi katalog produk sederhana untuk latihan integrasi API dan state management.
 Data produk dan kategori diambil langsung dari [DummyJSON](https://dummyjson.com/docs/products).
