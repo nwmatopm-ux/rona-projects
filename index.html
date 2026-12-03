@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f6f5f1">
+    <meta name="description" content="Jelajahi katalog produk, simpan favorit, dan coba keranjang belanja.">
+    <title>Rona — Katalog Produk</title>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://dummyjson.com">
+    <link rel="preconnect" href="https://cdn.dummyjson.com">
+    <link rel="stylesheet" href="assets/css/styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
+    <script defer src="assets/js/product-api.js"></script>
+    <script defer src="assets/js/shop-store.js"></script>
+    <script defer src="assets/js/app.js"></script>
+</head>
+<body>
+    <div id="app" v-cloak>
+        <header class="site-header">
+            <a class="brand" href="#home" aria-label="Rona, ke katalog">
+                <span class="brand-mark">r<span>.</span></span>
+                <span class="brand-name">rona<span>market</span></span>
+            </a>
+
+            <nav class="desktop-nav" aria-label="Navigasi utama">
+                <a href="#home" :class="{ 'nav-active': currentPage === 'catalog' }">Katalog</a>
+                <a href="#favorites" :class="{ 'nav-active': currentPage === 'favorites' }">
+                    Favorit <span v-if="favoriteCount" class="nav-count">{{ favoriteCount }}</span>
+                </a>
+            </nav>
+
+            <div class="header-actions">
+                <button class="cart-trigger" type="button" @click="store.cartOpen = true" aria-label="Buka keranjang">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 11.1a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 1.9-1.4L22 8H6"></path><circle cx="10" cy="20" r="1"></circle><circle cx="18" cy="20" r="1"></circle></svg>
+                    <span>Keranjang</span>
+                    <span class="cart-count">{{ cartCount }}</span>
+                </button>
+                <button class="menu-toggle" type="button" @click="mobileMenuOpen = !mobileMenuOpen" :aria-expanded="mobileMenuOpen" :aria-label="mobileMenuOpen ? 'Tutup menu' : 'Buka menu'">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+                </button>
+            </div>
+
+            <nav v-if="mobileMenuOpen" class="mobile-menu" aria-label="Navigasi mobile">
+                <a href="#home" @click="mobileMenuOpen = false">Katalog <span>Jelajahi semua produk</span></a>
+                <a href="#favorites" @click="mobileMenuOpen = false">Favorit <span>{{ favoriteCount }} produk tersimpan</span></a>
+            </nav>
+        </header>
+
+        <main class="page-shell" id="home">
+            <template v-if="currentPage === 'catalog'">
+                <section class="intro">
+                    <div class="intro-copy">
+                        <p class="eyebrow"><span class="live-dot"></span> PILIHAN HARI INI <span class="eyebrow-divider">/</span> KATALOG PRODUK</p>
+                        <h1>Barang bagus,<br><em>tanpa ribet.</em></h1>
+                        <p class="intro-description">Cari yang kamu butuhkan, simpan yang kamu suka. Produk dan harga (USD) diambil langsung dari katalog DummyJSON.</p>
+                    </div>
+                    <div class="intro-aside" aria-hidden="true">
+                        <span class="aside-sparkle">✳</span>
+                        <span class="aside-label">Temukan<br>favoritmu.</span>
+                        <span class="aside-mark">01 — 26</span>
+                    </div>
+                </section>
+
+                <section class="catalog-section" aria-label="Katalog produk">
+                    <div class="catalog-heading">
+                        <div>
+                            <p class="section-kicker">{{ currentPage === 'favorites' ? 'KOLEKSI PILIHANMU' : 'DATA LIVE · HARGA DALAM USD' }}</p>
+                            <h2>{{ searchTerm ? 'Hasil pencarian' : 'Lihat-lihat dulu' }}<span v-if="!loading && !error" class="result-count">{{ total }} produk</span></h2>
+                        </div>
+                        <button v-if="selectedCategory || searchTerm || sortBy" class="reset-button" type="button" @click="clearFilters">Atur ulang <span aria-hidden="true">×</span></button>
+                    </div>
+
+                    <div class="toolbar">
+                        <label class="search-box">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg>
+                            <input v-model="searchInput" type="search" placeholder="Cari produk..." aria-label="Cari produk" @input="onSearchInput">
+                            <button v-if="searchInput" class="clear-search" type="button" @click="clearSearch" aria-label="Hapus pencarian">×</button>
+                        </label>
+                        <label class="sort-control">
+                            <span>Urutkan</span>
+                            <select v-model="sortBy" aria-label="Urutkan produk" @change="applyFilters">
+                                <option value="">Rekomendasi</option>
+                                <option value="price-asc">Harga terendah</option>
+                                <option value="price-desc">Harga tertinggi</option>
+                                <option value="rating-desc">Rating tertinggi</option>
+                            </select>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"></path></svg>
+                        </label>
+                    </div>
+
+                    <div class="category-row" aria-label="Filter kategori">
+                        <button class="category-chip" :class="{ 'chip-active': !selectedCategory }" type="button" @click="selectCategory('')">Semua</button>
+                        <button v-for="category in categories" :key="category.slug" class="category-chip" :class="{ 'chip-active': selectedCategory === category.slug }" type="button" @click="selectCategory(category.slug)">{{ category.name }}</button>
+                        <button v-if="categoryError" class="category-retry" type="button" @click="loadCategories">Kategori gagal dimuat · coba lagi</button>
+                    </div>
+
+                    <p v-if="error" class="inline-error" role="alert">{{ error }}</p>
+
+                    <div v-if="loading" class="product-grid" aria-label="Memuat produk" aria-busy="true">
+                        <div v-for="item in 8" :key="item" class="skeleton-card">
+                            <div class="skeleton-image shimmer"></div>
+                            <div class="skeleton-line shimmer"></div>
+                            <div class="skeleton-line short shimmer"></div>
+                        </div>
+                    </div>
+
+                    <div v-else-if="error" class="state-panel error-panel">
+                        <span class="state-icon">!</span>
+                        <h3>Belum bisa memuat katalog</h3>
+                        <p>{{ error }}</p>
+                        <button class="dark-button" type="button" @click="loadProducts">Coba lagi</button>
+                    </div>
+
+                    <div v-else-if="products.length === 0" class="state-panel">
+                        <span class="state-icon">⌕</span>
+                        <h3>{{ searchTerm ? 'Produk tidak ditemukan' : 'Belum ada produk di sini' }}</h3>
+                        <p>{{ searchTerm ? 'Coba kata kunci lain atau atur ulang filter.' : 'Pilih kategori lain untuk melihat produk.' }}</p>
+                        <button v-if="searchTerm || selectedCategory" class="dark-button" type="button" @click="clearFilters">Lihat semua produk</button>
+                    </div>
+
+                    <div v-else class="product-grid">
+                        <article v-for="(product, index) in products" :key="product.id" class="product-card" :style="{ '--card-index': index }">
+                            <button class="product-image" type="button" @click="openProduct(product.id)" :aria-label="'Lihat ' + product.title">
+                                <img :src="product.thumbnail" :alt="product.title" loading="lazy">
+                                <span v-if="product.discountPercentage > 10" class="discount-badge">-{{ Math.round(product.discountPercentage) }}%</span>
+                            </button>
+                            <button class="favorite-toggle" :class="{ 'is-favorite': isFavorite(product.id) }" type="button" @click="toggleFavorite(product)" :aria-label="isFavorite(product.id) ? 'Hapus dari favorit' : 'Tambah ke favorit'" :aria-pressed="isFavorite(product.id)">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 5.2-8.8 10.1-8.8 10.1S3.2 13.9 3.2 8.7A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.5Z"></path></svg>
+                            </button>
+                            <button class="product-info" type="button" @click="openProduct(product.id)">
+                                <span class="product-category">{{ product.category.replaceAll('-', ' ') }}</span>
+                                <span class="product-title">{{ product.title }}</span>
+                                <span class="product-bottom">
+                                    <strong>{{ formatPrice(product.price) }}</strong>
+                                    <span class="rating"><span>★</span> {{ product.rating.toFixed(1) }}</span>
+                                </span>
+                            </button>
+                            <button class="quick-add" type="button" @click="addToCart(product)" :disabled="product.stock <= 0">
+                                <span aria-hidden="true">+</span> Tambah
+                            </button>
+                        </article>
+                    </div>
+
+                    <nav v-if="!loading && !error && total > limit" class="pagination" aria-label="Halaman produk">
+                        <button class="page-button" type="button" @click="changePage(-1)" :disabled="skip === 0">← <span>Sebelumnya</span></button>
+                        <span class="page-indicator">Halaman <strong>{{ currentPageNumber }}</strong> dari {{ totalPages }}</span>
+                        <button class="page-button" type="button" @click="changePage(1)" :disabled="skip + limit >= total"><span>Selanjutnya</span> →</button>
+                    </nav>
+                </section>
+            </template>
+
+            <section v-else-if="currentPage === 'favorites'" id="favorites" class="collection-view" aria-labelledby="collection-title">
+                <a class="back-link" href="#home">← Kembali ke katalog</a>
+                <p class="eyebrow"><span class="live-dot"></span> DISIMPAN BUAT NANTI</p>
+                <div class="catalog-heading">
+                    <div>
+                        <p class="section-kicker">KOLEKSI PRIBADI</p>
+                        <h1 id="collection-title" class="collection-title">Yang kamu suka<span class="title-period">.</span></h1>
+                    </div>
+                    <span class="collection-count">{{ favoriteCount }} tersimpan</span>
+                </div>
+
+                <div v-if="favoriteLoading" class="product-grid" aria-label="Memuat favorit" aria-busy="true">
+                    <div v-for="item in 4" :key="item" class="skeleton-card">
+                        <div class="skeleton-image shimmer"></div>
+                        <div class="skeleton-line shimmer"></div>
+                        <div class="skeleton-line short shimmer"></div>
+                    </div>
+                </div>
+                <div v-else-if="favoriteError" class="state-panel error-panel" role="alert">
+                    <span class="state-icon">!</span><h3>Favorit belum bisa dimuat</h3>
+                    <p>{{ favoriteError }}</p><button class="dark-button" type="button" @click="loadFavorites">Coba lagi</button>
+                </div>
+                <div v-else-if="favoriteCount === 0" class="state-panel">
+                    <span class="state-icon">♡</span><h3>Belum ada yang disimpan</h3>
+                    <p>Tekan ikon hati di produk yang ingin kamu simpan.</p>
+                    <a class="dark-button button-anchor" href="#home">Jelajahi katalog</a>
+                </div>
+                <div v-else class="product-grid">
+                    <article v-for="(product, index) in favoriteProducts" :key="product.id" class="product-card" :style="{ '--card-index': index }">
+                        <button class="product-image" type="button" @click="openProduct(product.id)" :aria-label="'Lihat ' + product.title">
+                            <img :src="product.thumbnail" :alt="product.title" loading="lazy">
+                            <span v-if="product.discountPercentage > 10" class="discount-badge">-{{ Math.round(product.discountPercentage) }}%</span>
+                        </button>
+                        <button class="favorite-toggle is-favorite" type="button" @click="toggleFavorite(product)" aria-label="Hapus dari favorit" aria-pressed="true">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 5.2-8.8 10.1-8.8 10.1S3.2 13.9 3.2 8.7A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.5Z"></path></svg>
+                        </button>
+                        <button class="product-info" type="button" @click="openProduct(product.id)">
+                            <span class="product-category">{{ product.category.replaceAll('-', ' ') }}</span>
+                            <span class="product-title">{{ product.title }}</span>
+                            <span class="product-bottom"><strong>{{ formatPrice(product.price) }}</strong><span class="rating"><span>★</span> {{ product.rating.toFixed(1) }}</span></span>
+                        </button>
+                        <button class="quick-add" type="button" @click="addToCart(product)" :disabled="product.stock <= 0"><span aria-hidden="true">+</span> Tambah</button>
+                    </article>
+                </div>
+            </section>
+
+            <section v-else-if="currentPage === 'detail'" class="detail-view">
+                <a class="back-link" href="#home">← Kembali ke katalog</a>
+                <div v-if="detailLoading" class="detail-loading" aria-busy="true"><div class="skeleton-image shimmer"></div><div class="skeleton-line shimmer"></div><div class="skeleton-line short shimmer"></div></div>
+                <div v-else-if="detailError" class="state-panel error-panel" role="alert">
+                    <span class="state-icon">!</span><h3>Detail produk belum tersedia</h3><p>{{ detailError }}</p><button class="dark-button" type="button" @click="loadDetail(routeProductId)">Coba lagi</button>
+                </div>
+                <div v-else-if="detailProduct" class="detail-layout">
+                    <div class="detail-gallery">
+                        <div class="detail-main-image"><img :src="selectedImage || detailProduct.thumbnail" :alt="detailProduct.title"></div>
+                        <div v-if="detailProduct.images && detailProduct.images.length > 1" class="thumbnail-row">
+                            <button v-for="image in detailProduct.images" :key="image" type="button" :class="{ 'thumbnail-active': selectedImage === image }" @click="selectedImage = image" :aria-label="'Lihat gambar ' + detailProduct.title"><img :src="image" alt=""></button>
+                        </div>
+                    </div>
+                    <div class="detail-copy">
+                        <p class="section-kicker">{{ detailProduct.category.replaceAll('-', ' ') }} <span>·</span> {{ detailProduct.brand || 'Pilihan Rona' }}</p>
+                        <h1>{{ detailProduct.title }}</h1>
+                        <div class="detail-rating"><span>★</span> {{ detailProduct.rating.toFixed(1) }} <i>·</i> {{ detailProduct.reviews ? detailProduct.reviews.length : 0 }} ulasan</div>
+                        <p class="detail-price">{{ formatPrice(detailProduct.price) }} <span v-if="detailProduct.discountPercentage > 0">Diskon {{ Math.round(detailProduct.discountPercentage) }}%</span></p>
+                        <p class="detail-description">{{ detailProduct.description }}</p>
+                        <p class="stock-note"><span :class="{ 'stock-low': detailProduct.stock < 10 }"></span>{{ detailProduct.stock > 0 ? detailProduct.stock + ' tersedia' : 'Stok habis' }}</p>
+                        <div class="detail-actions">
+                            <button class="dark-button" type="button" @click="addToCart(detailProduct)" :disabled="detailProduct.stock <= 0">Tambah ke keranjang <span>＋</span></button>
+                            <button class="detail-favorite" type="button" @click="toggleFavorite(detailProduct)" :class="{ 'is-favorite': isFavorite(detailProduct.id) }" :aria-label="isFavorite(detailProduct.id) ? 'Hapus dari favorit' : 'Tambah ke favorit'">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 5.2-8.8 10.1-8.8 10.1S3.2 13.9 3.2 8.7A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.5Z"></path></svg>
+                            </button>
+                        </div>
+                        <div v-if="detailProduct.reviews && detailProduct.reviews.length" class="reviews">
+                            <div class="reviews-heading"><h2>Catatan pembeli</h2><span>{{ detailProduct.reviews.length }} ulasan</span></div>
+                            <article v-for="review in detailProduct.reviews.slice(0, 3)" :key="review.reviewerName + review.date" class="review">
+                                <div><strong>{{ review.reviewerName }}</strong><span><span>★</span> {{ review.rating }}/5</span></div>
+                                <p>“{{ review.comment }}”</p>
+                            </article>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="site-footer">
+            <a class="footer-brand" href="#home">rona<span>.</span></a>
+            <p>Katalog produk interaktif <span>·</span> Dibuat oleh Azhar &amp; Novi, PPLG XI</p>
+            <span class="data-note">DATA DARI DUMMYJSON</span>
+        </footer>
+
+        <div v-if="store.persistenceError" class="storage-notice" role="alert">{{ store.persistenceError }}</div>
+
+        <div v-if="store.cartOpen" class="drawer-backdrop" @click.self="store.cartOpen = false">
+            <aside class="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title">
+                <div class="drawer-header">
+                    <div><p class="section-kicker">PILIHANMU</p><h2 id="cart-title">Keranjang <span>({{ cartCount }})</span></h2></div>
+                    <button class="icon-button" type="button" @click="store.cartOpen = false" aria-label="Tutup keranjang">×</button>
+                </div>
+                <div v-if="store.cart.length === 0" class="cart-empty">
+                    <span aria-hidden="true">＋</span><h3>Keranjang masih kosong</h3><p>Produk yang kamu tambahkan akan muncul di sini.</p>
+                    <button class="dark-button" type="button" @click="store.cartOpen = false">Lanjut belanja</button>
+                </div>
+                <template v-else>
+                    <div class="cart-items">
+                        <article v-for="item in store.cart" :key="item.product.id" class="cart-item">
+                            <img :src="item.product.thumbnail" :alt="item.product.title">
+                            <div class="cart-item-info">
+                                <h3>{{ item.product.title }}</h3><p>{{ formatPrice(item.product.price) }}</p>
+                                <div class="quantity-control">
+                                    <button type="button" @click="changeQuantity(item.product.id, -1)" :disabled="item.quantity <= 1" :aria-label="'Kurangi jumlah ' + item.product.title">−</button>
+                                    <span>{{ item.quantity }}</span>
+                                    <button type="button" @click="changeQuantity(item.product.id, 1)" :disabled="item.quantity >= item.product.stock" :aria-label="'Tambah jumlah ' + item.product.title">+</button>
+                                </div>
+                            </div>
+                            <button class="remove-item" type="button" @click="removeFromCart(item.product.id)" :aria-label="'Hapus ' + item.product.title">×</button>
+                        </article>
+                    </div>
+                    <div class="cart-summary">
+                        <div><span>Subtotal</span><strong>{{ formatPrice(cartTotal) }}</strong></div>
+                        <p>Biaya pengiriman dihitung saat checkout.</p>
+                        <button class="checkout-button" type="button" @click="showToast('Ini katalog demo — checkout tidak diproses.')">Lanjutkan <span>→</span></button>
+                    </div>
+                </template>
+            </aside>
+        </div>
+
+        <Transition name="toast">
+            <div v-if="store.toast" class="toast-message" role="status">{{ store.toast }}</div>
+        </Transition>
+    </div>
+</body>
+</html>
