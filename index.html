@@ -95,8 +95,6 @@
                         <button v-if="categoryError" class="category-retry" type="button" @click="loadCategories">Kategori gagal dimuat · coba lagi</button>
                     </div>
 
-                    <p v-if="error" class="inline-error" role="alert">{{ error }}</p>
-
                     <div v-if="loading" class="product-grid" aria-label="Memuat produk" aria-busy="true">
                         <div v-for="item in 8" :key="item" class="skeleton-card">
                             <div class="skeleton-image shimmer"></div>
@@ -105,7 +103,7 @@
                         </div>
                     </div>
 
-                    <div v-else-if="error" class="state-panel error-panel">
+                    <div v-else-if="error" class="state-panel error-panel" role="alert">
                         <span class="state-icon">!</span>
                         <h3>Belum bisa memuat katalog</h3>
                         <p>{{ error }}</p>
@@ -237,7 +235,7 @@
         <footer class="site-footer">
             <a class="footer-brand" href="#home">pinky<span>.</span></a>
             <p>Katalog produk interaktif <span>·</span> Dibuat oleh Azhar &amp; Novi, PPLG XI</p>
-            <span class="data-note">DATA FOR DUMMYJSON</span>
+            <span class="data-note">DATA DARI DUMMYJSON</span>
         </footer>
 
         <div v-if="store.persistenceError" class="storage-notice" role="alert">{{ store.persistenceError }}</div>

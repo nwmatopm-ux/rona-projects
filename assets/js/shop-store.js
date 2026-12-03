@@ -5,9 +5,14 @@
     };
     const persistenceIssues = [];
 
-    function readStored(key, fallback, isValid) {
+    function readStored(key, fallback, isValid, legacyKey) {
         try {
-            const rawValue = window.localStorage.getItem(key);
+            let rawValue = window.localStorage.getItem(key);
+            let shouldMigrate = false;
+            if (rawValue === null && legacyKey) {
+                rawValue = window.localStorage.getItem(legacyKey);
+                shouldMigrate = rawValue !== null;
+            }
             if (rawValue === null) return fallback;
 
             const value = JSON.parse(rawValue);
@@ -15,6 +20,14 @@
                 throw new TypeError(`Data pada ${key} memiliki format yang tidak valid.`);
             }
 
+            if (shouldMigrate) {
+                try {
+                    window.localStorage.setItem(key, JSON.stringify(value));
+                } catch (error) {
+                    console.error(`Gagal memindahkan data tersimpan "${legacyKey}".`, error);
+                    persistenceIssues.push('Data lama tidak dapat dipindahkan ke penyimpanan baru.');
+                }
+            }
             return value;
         } catch (error) {
             console.error(`Gagal membaca data tersimpan "${key}".`, error);
@@ -41,8 +54,8 @@
     }
 
     const state = Vue.reactive({
-        cart: readStored(STORAGE_KEYS.cart, [], isCart),
-        favoriteIds: readStored(STORAGE_KEYS.favorites, [], isFavorites),
+        cart: readStored(STORAGE_KEYS.cart, [], isCart, 'rona-cart-v1'),
+        favoriteIds: readStored(STORAGE_KEYS.favorites, [], isFavorites, 'rona-favorites-v1'),
         cartOpen: false,
         toast: '',
         persistenceError: persistenceIssues.join(' ')

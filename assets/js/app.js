@@ -95,6 +95,16 @@
 
                     this.products = result.products;
                     this.total = result.total;
+                    if (this.skip >= result.total && result.total > 0) {
+                        this.skip = Math.floor((result.total - 1) / this.limit) * this.limit;
+                        this.syncCatalogQuery();
+                        this.loadProducts();
+                        return;
+                    }
+                    if (result.total === 0 && this.skip > 0) {
+                        this.skip = 0;
+                        this.syncCatalogQuery();
+                    }
                     result.products.forEach((product) => {
                         if (this.isFavorite(product.id)) this.favoriteCache[product.id] = product;
                     });
@@ -126,6 +136,7 @@
                     this.searchTerm = this.searchInput.trim();
                     if (this.searchTerm) this.selectedCategory = '';
                     this.skip = 0;
+                    this.syncCatalogQuery();
                     this.loadProducts();
                 }, 350);
             },
@@ -134,6 +145,7 @@
                 this.searchInput = '';
                 this.searchTerm = '';
                 this.skip = 0;
+                this.syncCatalogQuery();
                 this.loadProducts();
             },
             selectCategory(category) {
@@ -142,10 +154,12 @@
                 this.searchTerm = '';
                 this.selectedCategory = category;
                 this.skip = 0;
+                this.syncCatalogQuery();
                 this.loadProducts();
             },
             applyFilters() {
                 this.skip = 0;
+                this.syncCatalogQuery();
                 this.loadProducts();
             },
             clearFilters() {
@@ -155,12 +169,43 @@
                 this.selectedCategory = '';
                 this.sortBy = '';
                 this.skip = 0;
+                this.syncCatalogQuery();
                 this.loadProducts();
             },
             changePage(direction) {
                 this.skip = Math.max(0, this.skip + direction * this.limit);
+                this.syncCatalogQuery();
                 this.loadProducts();
                 window.scrollTo({ top: 0, behavior: 'smooth' });
+            },
+            readCatalogQuery() {
+                const params = new URLSearchParams(window.location.search);
+                const search = params.get('q') || '';
+                const requestedPage = Number.parseInt(params.get('page') || '1', 10);
+                const sort = params.get('sort') || '';
+
+                this.searchTerm = search.trim();
+                this.searchInput = this.searchTerm;
+                this.selectedCategory = this.searchTerm ? '' : (params.get('category') || '');
+                this.sortBy = ['price-asc', 'price-desc', 'rating-desc'].includes(sort) ? sort : '';
+                this.skip = Number.isSafeInteger(requestedPage) && requestedPage > 1 && requestedPage <= 100000
+                    ? (requestedPage - 1) * this.limit
+                    : 0;
+            },
+            syncCatalogQuery() {
+                const params = new URLSearchParams();
+                if (this.searchTerm) params.set('q', this.searchTerm);
+                if (this.selectedCategory) params.set('category', this.selectedCategory);
+                if (this.sortBy) params.set('sort', this.sortBy);
+                if (this.skip > 0) params.set('page', String(this.currentPageNumber));
+
+                const query = params.toString();
+                const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+                window.history.replaceState(null, '', nextUrl);
+            },
+            onPopstate() {
+                this.readCatalogQuery();
+                if (this.currentPage === 'catalog') this.loadProducts();
             },
             onLocationChange() {
                 const hash = window.location.hash || '#home';
@@ -275,13 +320,17 @@
         },
         mounted() {
             window.addEventListener('hashchange', this.onLocationChange);
+            window.addEventListener('popstate', this.onPopstate);
             window.addEventListener('keydown', this.onKeydown);
+            this.readCatalogQuery();
             if (!window.location.hash) window.location.hash = '#home';
             this.onLocationChange();
             this.loadCategories();
+            this.syncCatalogQuery();
         },
         beforeUnmount() {
             window.removeEventListener('hashchange', this.onLocationChange);
+            window.removeEventListener('popstate', this.onPopstate);
             window.removeEventListener('keydown', this.onKeydown);
             window.clearTimeout(searchTimeout);
             window.clearTimeout(toastTimeout);

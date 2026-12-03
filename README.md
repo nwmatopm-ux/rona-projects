@@ -1,6 +1,6 @@
-# Pinky - Katalog Produk
+# Pinky — Katalog Produk
 
-Aplikasi katalog produk sederhana untuk latihan integrasi API dan state management.
+Aplikasi katalog produk interaktif dengan pencarian, filter, detail produk, favorit, dan keranjang.
 Data produk dan kategori diambil langsung dari [DummyJSON](https://dummyjson.com/docs/products).
 
 ## Menjalankan aplikasi
@@ -26,6 +26,7 @@ State bersama dibuat dengan `Vue.reactive` di satu store kecil. Pilihan ini menj
 ## Fitur
 
 - Pagination, pencarian dengan debounce, kategori dari API, dan pengurutan harga/rating.
+- Pencarian, kategori, sorting, dan halaman dapat dibagikan lewat URL query.
 - Halaman detail produk dengan galeri, stok, dan ulasan.
 - Tambah/ubah/hapus item cart dengan batas jumlah sesuai stok.
 - Favorit dan cart tersimpan di browser.
